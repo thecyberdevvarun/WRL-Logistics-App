@@ -27,7 +27,28 @@ export const scanFGUnloading = asyncHandler(async (req, res) => {
 
   const pool = await getPool();
 
-  // Fetch ModelName and AssetCode using FGSerialNo
+  // --------------------------------------------------
+  // 1. Check if FG Serial is already scanned
+  // --------------------------------------------------
+  const duplicateCheck = await pool
+    .request()
+    .input("FGSerialNo", sql.VarChar(50), FGSerialNo).query(`
+      SELECT TOP 1 *
+      FROM DispatchUnloading
+      WHERE FGSerialNo = @FGSerialNo
+    `);
+
+  if (duplicateCheck.recordset.length > 0) {
+    return res.status(409).json({
+      success: false,
+      message: `FG Serial No ${FGSerialNo} has already been scanned`,
+      data: duplicateCheck.recordset[0],
+    });
+  }
+
+  // --------------------------------------------------
+  // 2. Fetch ModelName and AssetCode using FGSerialNo
+  // --------------------------------------------------
   const materialResult = await pool
     .request()
     .input("serial", sql.VarChar(50), FGSerialNo).query(`
@@ -51,7 +72,9 @@ export const scanFGUnloading = asyncHandler(async (req, res) => {
 
   const material = materialResult.recordset[0];
 
-  // Insert into DispatchUnloading
+  // --------------------------------------------------
+  // 3. Insert only if it is not a duplicate
+  // --------------------------------------------------
   const result = await pool
     .request()
     .input("ModelName", sql.VarChar(50), material.ModelName)
@@ -80,7 +103,7 @@ export const scanFGUnloading = asyncHandler(async (req, res) => {
 
   const record = result.recordset[0];
 
-  res.status(201).json({
+  return res.status(201).json({
     success: true,
     message: "FG Unloading scan recorded",
     data: record,
