@@ -1,79 +1,97 @@
-<<<<<<< HEAD
-# WRL Logistic App (Android)
+# WRL Logistic — React Native
 
-Native Kotlin + Jetpack Compose port of the WRL Dispatch Scanner web app. Talks to the existing Express/MSSQL backend (same 7 endpoints).
+React Native migration of the supplied WRL Logistic Android application. The project retains the original Express/MSSQL API contract and the three operational workflows: FG Unloading, Truck Loading and Export Dispatch.
 
-## Run it
-1. Start the backend (`cd backend && npm install && npm run dev`). It listens on port 3000 on all interfaces.
-2. Open this folder in Android Studio, let Gradle sync, press Run.
-3. On first launch the **Server address** dialog opens (also: gear icon, top-right).
-   - Emulator: `10.0.2.2:3000`
-   - Real phone / scanner gun on the same Wi-Fi: your PC's LAN IP, e.g. `192.168.1.20:3000` (allow port 3000 in the PC firewall)
-   - Tap **Test** to hit `/health` before saving.
+## Features
 
-## Scanners
-Handheld (keyboard-wedge) scanners type the code and press Enter -> the scan is submitted. The on-screen keyboard's Done key does the same.
+- FG Unloading: Model Name, Scanner No, FG Serial No, Asset Code, Batch Code, scan submit and recent scan history.
+- Truck Loading: document/session setup, resume existing document, vehicle/dock/e-way bill/location/type metadata, duplicate serial prevention, scan submission and session refresh.
+- Export Dispatch: load a document, review staged items, confirmation before export, and view exported records.
+- Runtime API URL setting persisted locally.
+- Warehouse-oriented dark UI with large scan targets.
+- Zebra DataWedge keyboard-wedge scanning support.
+- GitHub Actions debug APK build.
 
-## Layout
-- `data/` – `ApiClient` (HttpURLConnection + org.json, no extra libs), `Repository` (one fn per endpoint), models, server-address settings
-- `viewmodel/` – state + logic of the three pages (FG Unloading, Truck Loading, Export)
-- `ui/` – theme (web palette), components (scan field with laser sweep), screens
-- `WRLApp.kt` – header, bottom tabs, toasts, settings dialog
-=======
-# WRL Logistics System Backend
+## Requirements
 
-Maps to the 3 processes in your flow diagram:
+- Node.js 20
+- Java 17 for Android builds
+- Android SDK (GitHub Actions installs the build environment)
+- Zebra MC9300 or compatible Android device for hardware testing
 
-- **Process 01 – FG Unloading Stage** → `DispatchUnloading`
-- **Process 02 – Truck Loading Stage** → `TempDispatch` + `Tracking_Document`
-- **Process 03 – Export Dispatch Record** → `DispatchMaster`
-
-## Setup
+## Run locally
 
 ```bash
-cd backend
 npm install
-cp .env   # fill in your MSSQL server details
-npm run dev             # or: npm start
+npx expo prebuild --platform android
+npx expo run:android
 ```
 
-Server starts on `http://localhost:3000` (or your `PORT`). `GET /health` checks it's alive.
+To build from Android Studio/command line after prebuild:
 
-## Project structure
-
-```
-src/
-  config/db.js          MSSQL connection pool (raw mssql driver)
-  models/                One file per table, raw parameterized SQL
-  controllers/            Request handling + business logic
-  routes/                 Route definitions per process
-  middlewares/errorHandler.js
-  utils/asyncHandler.js
-server.js
+```bash
+cd android
+./gradlew assembleDebug
 ```
 
-## API Endpoints
+APK output:
+`android/app/build/outputs/apk/debug/app-debug.apk`
 
-### Process 01 — FG Unloading
-| Method | Endpoint | Body |
+## GitHub Actions APK
+
+1. Create a GitHub repository, for example `WRL-Logistic-App`.
+2. Extract this ZIP and push the project contents to the repository's `main` branch.
+3. Open **Actions** → **Build Android APK**.
+4. Wait for the workflow to complete successfully.
+5. Open the completed workflow run and download the `WRL-Logistic-debug-apk` artifact.
+6. Extract the artifact ZIP; install `app-debug.apk` on the Zebra device.
+
+The workflow runs on every push to `main` or `master`, and can also be started manually with **Run workflow**.
+
+## Configure backend
+
+Open the app's Settings (gear icon) and enter the backend host. For example:
+
+`http://192.168.1.20:3000/api`
+
+The app adds `/api` if it is missing. The device and backend must be reachable over the warehouse LAN/Wi-Fi. The backend must expose the same endpoints as the supplied Android project:
+
+| Method | Endpoint | Purpose |
 |---|---|---|
-| POST | `/api/fg-unloading/scan` | `{ ModelName, FGSerialNo, AssetCode, BatchCode, ScannerNo }` |
-| GET | `/api/fg-unloading` | — list all |
-| GET | `/api/fg-unloading/:serial` | — lookup by FGSerialNo |
+| GET | `/health` at server root | Test connection |
+| POST | `/api/fg-unloading/scan` | Log an FG unloading scan |
+| GET | `/api/fg-unloading` | Recent unloading scans |
+| GET | `/api/dispatch/:documentId` | Load/resume dispatch document |
+| POST | `/api/dispatch/scan` | Log a truck-loading scan |
+| POST | `/api/export` | Move staged items to Dispatch Master |
+| GET | `/api/export/:documentId` | Read exported records |
 
-### Process 02 — Truck Loading (writes TempDispatch + Tracking_Document)
-| Method | Endpoint | Body |
-|---|---|---|
-| POST | `/api/dispatch/scan` | `{ ModelName, FGSerialNo, AssetCode, ModelCode, Session_ID, Document_ID, AddedBy, EwayBill_No, Vehicle_ID, Vehicle_No, Location, Type, DockNo }` |
-| GET | `/api/dispatch/:documentId` | — current Tracking_Document header + staged items |
+Payload key names are intentionally retained from the supplied app (for example `ModelName`, `FGSerialNo`, `Session_ID`, `Document_ID`, `AddedBy`, `Vehicle_No`).
 
-`Vehicle_No` is required only on the **first** scan for a given `Document_ID` (that's when the `Tracking_Document` header row is created). Every scan after that just appends to `TempDispatch` and increments `Tracking_Document.Count`.
+## Zebra MC9300 scanner setup
 
-### Process 03 — Export Dispatch Record
-| Method | Endpoint | Body |
-|---|---|---|
-| POST | `/api/export` | `{ Document_ID }` |
-| GET | `/api/export/:documentId` | — list exported DispatchMaster rows |
+This version receives barcode data through **DataWedge Keystroke Output**. It does not yet implement DataWedge Intent Output / a native broadcast receiver.
 
-Export moves every `TempDispatch` row for that `Document_ID` into `DispatchMaster`, clears the staging rows, and sets `Tracking_Document.LatestStatus = 'Exported'`.
->>>>>>> de584267393175163658b3a1f548d209416e3699
+On the MC9300:
+
+1. Open DataWedge.
+2. Create or select a profile for `WRL Logistic`.
+3. Associate the profile with this app (`com.example.wrllogisticapp`) after it is installed.
+4. Enable **Barcode input**.
+5. Enable **Keystroke output**.
+6. Configure the scanner to send an **ENTER** key after each scan (suffix/terminator).
+7. Disable unwanted prefix/suffix text.
+8. Open FG Unloading or Truck Loading and tap the FG Serial Number field once. Scanning should type the barcode and submit it on ENTER.
+
+The app attempts to keep the serial field focused after a successful scan. If the scanner profile sends TAB instead of ENTER, change the DataWedge action key/suffix to ENTER.
+
+For unattended/background scanning when no text field is focused, add a dedicated native DataWedge Intent receiver in a subsequent iteration and test it on the exact MC9300 OS/DataWedge version.
+
+## Important validation before production
+
+- This package is a source migration and CI build setup; it has not been built on a GitHub runner or tested on a physical MC9300 in this environment.
+- Confirm the actual Zebra Android version and DataWedge version.
+- Confirm backend LAN reachability and the API's actual response JSON with a test document.
+- The app uses HTTP support to match the supplied app's LAN backend configuration. For production, prefer HTTPS or a secured private network.
+- The debug APK is for internal testing. For managed production rollout, configure signing and build a release APK/AAB.
+- Do not commit signing keys, passwords, API secrets or production credentials.
