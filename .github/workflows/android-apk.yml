@@ -4,7 +4,7 @@ name: Build Android APK
 on:
   push:
     branches: [main, master]
-    tags: ["v*"]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  CI: "1"
-  EXPO_NO_TELEMETRY: "1"
+  CI: '1'
+  EXPO_NO_TELEMETRY: '1'
 
 jobs:
   check:

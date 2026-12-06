@@ -52,6 +52,9 @@ const config: ExpoConfig = {
         android: {
           // The dispatch server lives on the warehouse LAN over plain http://192.168.x.x:3000.
           usesCleartextTraffic: true,
+          // First builds ship un-minified: bigger by a few MB, but avoids R8 failures. Set true once the pipeline is green.
+          enableMinifyInReleaseBuilds: false,
+          enableShrinkResourcesInReleaseBuilds: false,
         },
       },
     ],
