@@ -1,97 +1,68 @@
-# WRL Logistic — React Native
+# WRL Dispatch Scanner (React Native)
 
-React Native migration of the supplied WRL Logistic Android application. The project retains the original Express/MSSQL API contract and the three operational workflows: FG Unloading, Truck Loading and Export Dispatch.
+React Native (Expo, TypeScript) port of the native Kotlin/Compose **WRL Logistic App**. It talks to the same
+Express/MSSQL backend (same 7 endpoints) and keeps every behaviour of the original: FG Unloading, Truck Loading
+(start/resume session, duplicate guard, vehicle check), Export (with confirmation), runtime server address,
+and handheld-scanner (keyboard-wedge) support.
 
-## Features
+| Home | FG Unloading | Truck Loading | Export |
+|---|---|---|---|
+| ![](docs/screenshots/home.png) | ![](docs/screenshots/fg-unloading.png) | ![](docs/screenshots/truck-loading.png) | ![](docs/screenshots/export.png) |
 
-- FG Unloading: Model Name, Scanner No, FG Serial No, Asset Code, Batch Code, scan submit and recent scan history.
-- Truck Loading: document/session setup, resume existing document, vehicle/dock/e-way bill/location/type metadata, duplicate serial prevention, scan submission and session refresh.
-- Export Dispatch: load a document, review staged items, confirmation before export, and view exported records.
-- Runtime API URL setting persisted locally.
-- Warehouse-oriented dark UI with large scan targets.
-- Zebra DataWedge keyboard-wedge scanning support.
-- GitHub Actions debug APK build.
+## What's new vs. the Kotlin app
+- Redesigned UI: amber-on-ink identity, Space Grotesk + JetBrains Mono, workflow timeline, live counter, laser-sweep scan field, success/error haptics.
+- **Live server status** in the header and on Home (pings `/health`, shows latency, re-checks every 30 s).
+- **Scanner-gun mode** (Settings): keeps the on-screen keyboard hidden so a handheld scanner can type into the focused field.
+- Pull-to-refresh on recent scans; double-scan protection (a second Enter can't submit twice).
+- New brand icon: adaptive + Android 13 themed (monochrome) + splash. Sources in `design/`.
 
-## Requirements
-
-- Node.js 20
-- Java 17 for Android builds
-- Android SDK (GitHub Actions installs the build environment)
-- Zebra MC9300 or compatible Android device for hardware testing
-
-## Run locally
-
+## Run it
 ```bash
 npm install
-npx expo prebuild --platform android
-npx expo run:android
+npx expo start            # scan the QR with Expo Go for a quick look, or press "a" for an emulator
+npm run typecheck && npm test
 ```
+First launch asks for the server address (`192.168.1.20:3000`; emulator: `10.0.2.2:3000`). Use **Test** to hit `/health`.
+Plain `http://` to a LAN server is enabled on purpose (`usesCleartextTraffic`, see `app.config.ts`).
 
-To build from Android Studio/command line after prebuild:
+## Build an APK with GitHub Actions
+Push this folder to a GitHub repo — `.github/workflows/android-apk.yml` does the rest:
 
+| Event | Result |
+|---|---|
+| push to `main`/`master`, PR, or **Run workflow** button | typecheck + tests, then an APK under **Actions → the run → Artifacts** |
+| push a tag, e.g. `git tag v1.0.0 && git push --tags` | same, plus a **GitHub Release** with the APK attached |
+
+The APK is built for `armeabi-v7a` + `arm64-v8a` (covers older 32-bit handheld scanners and modern phones).
+`versionCode` = the run number, so each build installs over the previous one.
+
+### Signing
+Out of the box the APK is signed with the standard debug key — it installs and runs everywhere.
+For a production key (needed to *update* an app signed with it later), add these **repo secrets**
+(Settings → Secrets and variables → Actions) and the workflow re-signs automatically:
+
+| Secret | Value |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 release.keystore` |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore password |
+| `ANDROID_KEY_ALIAS` | key alias |
+| `ANDROID_KEY_PASSWORD` | key password (optional if same as keystore) |
+
+Create a keystore once and **back it up** — losing it means users must uninstall to update:
 ```bash
-cd android
-./gradlew assembleDebug
+keytool -genkeypair -v -storetype PKCS12 -keystore release.keystore -alias wrl \
+  -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-APK output:
-`android/app/build/outputs/apk/debug/app-debug.apk`
-
-## GitHub Actions APK
-
-1. Create a GitHub repository, for example `WRL-Logistic-App`.
-2. Extract this ZIP and push the project contents to the repository's `main` branch.
-3. Open **Actions** → **Build Android APK**.
-4. Wait for the workflow to complete successfully.
-5. Open the completed workflow run and download the `WRL-Logistic-debug-apk` artifact.
-6. Extract the artifact ZIP; install `app-debug.apk` on the Zebra device.
-
-The workflow runs on every push to `main` or `master`, and can also be started manually with **Run workflow**.
-
-## Configure backend
-
-Open the app's Settings (gear icon) and enter the backend host. For example:
-
-`http://192.168.1.20:3000/api`
-
-The app adds `/api` if it is missing. The device and backend must be reachable over the warehouse LAN/Wi-Fi. The backend must expose the same endpoints as the supplied Android project:
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/health` at server root | Test connection |
-| POST | `/api/fg-unloading/scan` | Log an FG unloading scan |
-| GET | `/api/fg-unloading` | Recent unloading scans |
-| GET | `/api/dispatch/:documentId` | Load/resume dispatch document |
-| POST | `/api/dispatch/scan` | Log a truck-loading scan |
-| POST | `/api/export` | Move staged items to Dispatch Master |
-| GET | `/api/export/:documentId` | Read exported records |
-
-Payload key names are intentionally retained from the supplied app (for example `ModelName`, `FGSerialNo`, `Session_ID`, `Document_ID`, `AddedBy`, `Vehicle_No`).
-
-## Zebra MC9300 scanner setup
-
-This version receives barcode data through **DataWedge Keystroke Output**. It does not yet implement DataWedge Intent Output / a native broadcast receiver.
-
-On the MC9300:
-
-1. Open DataWedge.
-2. Create or select a profile for `WRL Logistic`.
-3. Associate the profile with this app (`com.example.wrllogisticapp`) after it is installed.
-4. Enable **Barcode input**.
-5. Enable **Keystroke output**.
-6. Configure the scanner to send an **ENTER** key after each scan (suffix/terminator).
-7. Disable unwanted prefix/suffix text.
-8. Open FG Unloading or Truck Loading and tap the FG Serial Number field once. Scanning should type the barcode and submit it on ENTER.
-
-The app attempts to keep the serial field focused after a successful scan. If the scanner profile sends TAB instead of ENTER, change the DataWedge action key/suffix to ENTER.
-
-For unattended/background scanning when no text field is focused, add a dedicated native DataWedge Intent receiver in a subsequent iteration and test it on the exact MC9300 OS/DataWedge version.
-
-## Important validation before production
-
-- This package is a source migration and CI build setup; it has not been built on a GitHub runner or tested on a physical MC9300 in this environment.
-- Confirm the actual Zebra Android version and DataWedge version.
-- Confirm backend LAN reachability and the API's actual response JSON with a test document.
-- The app uses HTTP support to match the supplied app's LAN backend configuration. For production, prefer HTTPS or a secured private network.
-- The debug APK is for internal testing. For managed production rollout, configure signing and build a release APK/AAB.
-- Do not commit signing keys, passwords, API secrets or production credentials.
+## Project layout
+```
+App.tsx                 shell: fonts, splash, tabs, hooks, settings dialog
+app.config.ts           name, package id, icon/splash, cleartext HTTP, versionCode from CI
+src/api/                client (fetch + timeouts), repository (1 fn per endpoint), models, url helpers
+src/state/              useFgUnloading / useTruckLoading / useExport (the old ViewModels), toast, server status
+src/components/         Logo, Button, TextField, ScanInput (laser), CounterCard, TabBar, Dialogs, ...
+src/screens/            Home, FgUnloading, TruckLoading, Export
+design/                 icon SVG sources + generate-icons.mjs
+__tests__/              url / time / API-layer tests (incl. ports of UrlUtilsTest.kt)
+```
+Change the app id / name in `app.config.ts` (`android.package`, `name`). The native `android/` folder is generated in CI and git-ignored.

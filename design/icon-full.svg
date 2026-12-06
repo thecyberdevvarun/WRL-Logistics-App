@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1F2838"/><stop offset=".55" stop-color="#111621"/><stop offset="1" stop-color="#080B10"/></linearGradient>
+    <radialGradient id="halo" cx=".5" cy=".48" r=".5"><stop offset="0" stop-color="#FFB020" stop-opacity=".26"/><stop offset="1" stop-color="#FFB020" stop-opacity="0"/></radialGradient>
+    <pattern id="dots" width="64" height="64" patternUnits="userSpaceOnUse"><circle cx="32" cy="32" r="2.2" fill="#FFFFFF" opacity=".05"/></pattern>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#dots)"/>
+  <circle cx="512" cy="500" r="430" fill="url(#halo)"/>
+
+  
+  <defs id="d2">
+    <linearGradient id="fTop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE29A"/><stop offset="1" stop-color="#FFC247"/></linearGradient>
+    <linearGradient id="fLeft" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFB524"/><stop offset="1" stop-color="#F29A0A"/></linearGradient>
+    <linearGradient id="fRight" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E58A08"/><stop offset="1" stop-color="#B8620A"/></linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FF4D4D" stop-opacity="0"/><stop offset=".18" stop-color="#FF4D4D"/>
+      <stop offset=".82" stop-color="#FF4D4D"/><stop offset="1" stop-color="#FF4D4D" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-300%" width="140%" height="700%"><feGaussianBlur stdDeviation="14"/></filter>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="26"/></filter>
+    <radialGradient id="halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFB020" stop-opacity=".30"/><stop offset="1" stop-color="#FFB020" stop-opacity="0"/></radialGradient>
+  </defs>
+  <g transform="translate(512 512) scale(1.25) translate(-512 -512)">
+  <g fill="none" stroke="#F2F5FA" stroke-width="36" stroke-linecap="round">
+    <path d="M769.6,614.7 A282,282 0 0 1 626.7,757.6"/><path d="M397.3,757.6 A282,282 0 0 1 254.4,614.7"/><path d="M254.4,385.3 A282,282 0 0 1 397.3,242.4"/><path d="M626.7,242.4 A282,282 0 0 1 769.6,385.3"/>
+  </g>
+  <g stroke="#0E121A" stroke-width="9" stroke-linejoin="round">
+    <polygon points="325.8,392.5 512.0,285.0 698.2,392.5 512.0,500.0" fill="url(#fTop)"/>
+    <polygon points="325.8,392.5 512.0,500.0 512.0,715.0 325.8,607.5" fill="url(#fLeft)"/>
+    <polygon points="698.2,392.5 698.2,607.5 512.0,715.0 512.0,500.0" fill="url(#fRight)"/>
+  </g>
+  
+  <g transform="translate(355.2255908179246,451.3421052631579) skewY(30)" fill="#7A3B06" fill-opacity="0.78">
+    <rect x="0" y="0" width="10.18421052631579" height="104.10526315789474" rx="2"/><rect x="18.105263157894736" y="0" width="5.657894736842105" height="104.10526315789474" rx="2"/><rect x="30.552631578947366" y="0" width="14.710526315789473" height="104.10526315789474" rx="2"/><rect x="52.05263157894737" y="0" width="5.657894736842105" height="104.10526315789474" rx="2"/><rect x="64.5" y="0" width="10.18421052631579" height="104.10526315789474" rx="2"/><rect x="81.47368421052632" y="0" width="18.105263157894736" height="104.10526315789474" rx="2"/><rect x="106.36842105263158" y="0" width="5.657894736842105" height="104.10526315789474" rx="2"/><rect x="118.8157894736842" y="0" width="10.18421052631579" height="104.10526315789474" rx="2"/>
+  </g>
+  <rect x="240" y="541" width="544" height="38" rx="19" fill="#FF3B3B" opacity=".75" filter="url(#glow)"/>
+  <rect x="240" y="553" width="544" height="14" rx="7" fill="url(#beam)"/>
+  <rect x="330" y="557.5" width="364" height="5" rx="2.5" fill="#FFE3E3" opacity=".95"/></g>
+</svg>
