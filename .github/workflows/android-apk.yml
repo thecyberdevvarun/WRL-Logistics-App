@@ -74,17 +74,39 @@ jobs:
       - name: Generate the native Android project
         run: npx expo prebuild --platform android --no-install --clean
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Cache Gradle
+        uses: actions/cache@v4
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json', 'app.config.ts') }}
+          restore-keys: gradle-${{ runner.os }}-
 
       - name: Build release APK
+        shell: bash
         working-directory: android
         run: |
+          set -o pipefail
           ./gradlew assembleRelease \
             -PreactNativeArchitectures=armeabi-v7a,arm64-v8a \
             -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
-            --no-daemon --stacktrace
+            --no-daemon --console=plain --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log" \
+            || {
+              # Show the real reason as a red annotation on the run page.
+              REASON="$(grep -A12 -m1 'What went wrong' "$RUNNER_TEMP/gradle.log" | tr '\n' ' ' | cut -c1-900)"
+              [ -z "$REASON" ] && REASON="$(grep -m3 -E 'error:|FAILED|Exception' "$RUNNER_TEMP/gradle.log" | tr '\n' ' ' | cut -c1-900)"
+              echo "::error title=Gradle build failed::${REASON:-see the Build release APK step log}"
+              exit 1
+            }
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-log
+          path: ${{ runner.temp }}/gradle.log
+          if-no-files-found: ignore
 
       # Optional: sign with your own keystore. Without these secrets the APK is signed with the
       # debug key, which installs fine but can't be used to update a Play Store / production build.
