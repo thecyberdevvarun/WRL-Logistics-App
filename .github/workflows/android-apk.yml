@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build WRL Logistic App APK
 
 # Builds an installable release APK on every push / PR,
 # and publishes a GitHub Release when you push a tag like v1.0.0.
@@ -91,7 +91,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json', 'app.config.ts') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json', 'app.config.ts', 'modules/**/build.gradle') }}
           restore-keys: |
             gradle-${{ runner.os }}-
 
@@ -155,7 +155,7 @@ jobs:
       - name: Name the APK
         id: apk
         run: |
-          OUT="WRL-Dispatch-v${{ steps.version.outputs.name }}-build${APP_VERSION_CODE}.apk"
+          OUT="WRL-Logistic-App-v${{ steps.version.outputs.name }}-build${APP_VERSION_CODE}.apk"
 
           cp android/app/build/outputs/apk/release/app-release.apk "$OUT"
 
@@ -166,7 +166,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: WRL-Dispatch-apk
+          name: WRL-Logistic-App-apk
           path: ${{ steps.apk.outputs.file }}
           if-no-files-found: error
           retention-days: 30

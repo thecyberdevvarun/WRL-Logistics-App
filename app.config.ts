@@ -8,9 +8,9 @@ const versionCode = Number.parseInt(process.env.APP_VERSION_CODE ?? '1', 10) || 
 const versionName = process.env.APP_VERSION_NAME ?? '1.0.0';
 
 const config: ExpoConfig = {
-  name: 'WRL Dispatch',
-  slug: 'wrl-dispatch-scanner',
-  scheme: 'wrldispatch',
+  name: 'WRL Logistic App',
+  slug: 'wrl-logistic-app',
+  scheme: 'wrllogistic',
   version: versionName,
   orientation: 'portrait',
   icon: './assets/icon.png',
@@ -18,7 +18,7 @@ const config: ExpoConfig = {
   backgroundColor: '#0A0E14',
 
   android: {
-    package: 'com.wrl.dispatchscanner',
+    package: 'com.wrl.logisticapp',
     versionCode,
     adaptiveIcon: {
       foregroundImage: './assets/android-icon-foreground.png',
@@ -27,7 +27,8 @@ const config: ExpoConfig = {
       backgroundColor: '#0E121A',
     },
     predictiveBackGestureEnabled: false,
-    // The app only needs INTERNET (+ VIBRATE for scan haptics); drop the extras Expo adds by default.
+    // INTERNET (SQL Server over TCP) + VIBRATE (scan haptics / error buzz) are all the app needs;
+    // drop the extras Expo adds by default. No cleartext-HTTP flag any more: nothing speaks HTTP.
     blockedPermissions: [
       'android.permission.SYSTEM_ALERT_WINDOW',
       'android.permission.READ_EXTERNAL_STORAGE',
@@ -50,9 +51,8 @@ const config: ExpoConfig = {
       'expo-build-properties',
       {
         android: {
-          // The dispatch server lives on the warehouse LAN over plain http://192.168.x.x:3000.
-          usesCleartextTraffic: true,
-          // First builds ship un-minified: bigger by a few MB, but avoids R8 failures. Set true once the pipeline is green.
+          // REQUIRED OFF: the jTDS SQL Server driver loads its classes reflectively, so R8 shrinking breaks it
+          // (the standalone app had the same rule). Do not turn these on.
           enableMinifyInReleaseBuilds: false,
           enableShrinkResourcesInReleaseBuilds: false,
         },

@@ -1,13 +1,15 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 import { useSyncExternalStore } from 'react';
-import { DEFAULT_BASE_URL, normalizeBaseUrl } from '../api/url';
+import { DEFAULT_MATERIAL, DEFAULT_WWMS } from '../config';
+import { Db, configComplete, type DbConfig, type DbEndpoint } from '../db';
 
-const KEY = 'wrl_settings_v1';
+const KEY = 'wrl_logistic_settings_v1';
 
 export interface Settings {
-  baseUrl: string;
-  /** False until the operator has saved an address at least once. */
-  configured: boolean;
+  db: DbConfig;
+  /** Goes into ScannerNo / Generated_By / AddedBy / DeletedBy (varchar(50)) since there is no login. */
+  deviceName: string;
   /**
    * Scanner-gun mode: keep the on-screen keyboard hidden in scan fields,
    * because handheld (keyboard-wedge) scanners type the code themselves.
@@ -15,26 +17,40 @@ export interface Settings {
   scannerMode: boolean;
 }
 
-let state: Settings = { baseUrl: DEFAULT_BASE_URL, configured: false, scannerMode: false };
+const emptyEndpoint = (d: { server: string; database: string }): DbEndpoint => ({ ...d, user: '', password: '' });
+const defaultDeviceName = () => (Platform.OS === 'android' ? String(Platform.constants.Model ?? 'Scanner') : 'Scanner').slice(0, 50);
+
+const defaults = (): Settings => ({
+  db: { wwms: emptyEndpoint(DEFAULT_WWMS), material: emptyEndpoint(DEFAULT_MATERIAL) },
+  deviceName: defaultDeviceName(),
+  scannerMode: false,
+});
+
+let state: Settings = defaults();
 const listeners = new Set<() => void>();
 
-function set(next: Settings) {
+// Passwords belong in the Android keystore (SecureStore); the web preview has no such thing, so it uses localStorage.
+const storage = {
+  get: async (): Promise<string | null> =>
+    Platform.OS === 'web' ? globalThis.localStorage?.getItem(KEY) ?? null : SecureStore.getItemAsync(KEY),
+  set: async (v: string): Promise<void> => {
+    if (Platform.OS === 'web') globalThis.localStorage?.setItem(KEY, v);
+    else await SecureStore.setItemAsync(KEY, v);
+  },
+};
+
+function commit(next: Settings) {
   state = next;
+  void Db.configure(next.db); // native layer keeps its own copy of the login
   listeners.forEach((l) => l());
 }
 
-async function persist() {
-  try {
-    await AsyncStorage.setItem(KEY, JSON.stringify({ baseUrl: state.baseUrl, scannerMode: state.scannerMode }));
-  } catch {
-    // Storage failure must never block the operator; the value stays in memory for this session.
-  }
-}
+const str = (v: unknown, fallback: string) => (typeof v === 'string' ? v : fallback);
+const endpoint = (v: unknown, fallback: DbEndpoint): DbEndpoint => {
+  const o = (v ?? {}) as Partial<DbEndpoint>;
+  return { server: str(o.server, fallback.server), database: str(o.database, fallback.database), user: str(o.user, ''), password: str(o.password, '') };
+};
 
-/**
- * The backend address and device preferences. The web app used VITE_API_BASE_URL at build time;
- * on a phone the address has to be changeable at runtime (the server's LAN IP differs per site).
- */
 export const settingsStore = {
   get: (): Settings => state,
   subscribe(listener: () => void) {
@@ -45,25 +61,35 @@ export const settingsStore = {
   },
 
   async load(): Promise<void> {
+    const base = defaults();
     try {
-      const raw = await AsyncStorage.getItem(KEY);
-      if (!raw) return;
-      const saved = JSON.parse(raw) as Partial<Settings>;
-      set({
-        baseUrl: saved.baseUrl ? normalizeBaseUrl(saved.baseUrl) : DEFAULT_BASE_URL,
-        configured: Boolean(saved.baseUrl),
-        scannerMode: Boolean(saved.scannerMode),
-      });
+      const raw = await storage.get();
+      if (raw) {
+        const saved = JSON.parse(raw) as Partial<Settings>;
+        commit({
+          db: { wwms: endpoint(saved.db?.wwms, base.db.wwms), material: endpoint(saved.db?.material, base.db.material) },
+          deviceName: str(saved.deviceName, base.deviceName).slice(0, 50) || base.deviceName,
+          scannerMode: Boolean(saved.scannerMode),
+        });
+        return;
+      }
     } catch {
-      // Corrupt / unavailable storage -> behave like a first run.
+      // unreadable storage -> behave like a first run
     }
+    commit(base);
   },
 
-  async save(input: { baseUrl: string; scannerMode: boolean }): Promise<void> {
-    set({ baseUrl: normalizeBaseUrl(input.baseUrl), configured: true, scannerMode: input.scannerMode });
-    await persist();
+  async save(next: Settings): Promise<void> {
+    commit(next);
+    try {
+      await storage.set(JSON.stringify(next));
+    } catch {
+      // The new values stay active for this session even if persisting failed.
+    }
   },
 };
+
+export const isConfigured = (s: Settings) => configComplete(s.db);
 
 export function useSettings(): Settings {
   return useSyncExternalStore(settingsStore.subscribe, settingsStore.get, settingsStore.get);

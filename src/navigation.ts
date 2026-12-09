@@ -1,7 +1,6 @@
-import { FileUp, PackageOpen, Truck, type LucideIcon } from 'lucide-react-native';
+import { PackageOpen, Truck, type LucideIcon } from 'lucide-react-native';
 
-/** Mirrors the web routes: "/", "/fg-unloading", "/truck-loading", "/export". */
-export type Screen = 'home' | 'unloading' | 'loading' | 'export';
+export type Screen = 'home' | 'unloading' | 'dispatch';
 
 export interface Process {
   screen: Exclude<Screen, 'home'>;
@@ -18,23 +17,15 @@ export const PROCESSES: Process[] = [
     step: '01',
     title: 'FG Unloading',
     short: 'Unload',
-    description: 'Log finished goods as they come off the line.',
+    description: 'Scan the FG label as each cabinet comes off the line.',
     icon: PackageOpen,
   },
   {
-    screen: 'loading',
+    screen: 'dispatch',
     step: '02',
-    title: 'Truck Loading',
-    short: 'Load',
-    description: 'Scan items onto a dispatch document as trucks load.',
+    title: 'FG Dispatch',
+    short: 'Dispatch',
+    description: 'Load FG onto a vehicle, then complete the dispatch.',
     icon: Truck,
-  },
-  {
-    screen: 'export',
-    step: '03',
-    title: 'Export Dispatch',
-    short: 'Export',
-    description: 'Finalize a document and push it to Dispatch Master.',
-    icon: FileUp,
   },
 ];

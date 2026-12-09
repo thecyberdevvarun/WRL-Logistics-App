@@ -1,18 +1,23 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { ScanBarcode } from 'lucide-react-native';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { Animated, Easing, StyleSheet, TextInput, View, type LayoutChangeEvent, type TextInputInstance } from 'react-native';
+import { ActivityIndicator, Animated, Easing, StyleSheet, TextInput, View, type LayoutChangeEvent, type TextInputInstance } from 'react-native';
+import { SCAN_IDLE_MS, SCAN_MIN_LENGTH } from '../config';
 import type { Flash } from '../state/types';
 import { alpha, colors, fonts, radius } from '../theme';
+import { isScannerBurst } from '../utils/scan';
 import { FieldLabel } from './TextField';
 
 interface Props {
   label: string;
   value: string;
   onChangeText: (v: string) => void;
-  onSubmit: () => void;
+  /** Called with the code to submit (the caller clears the field). */
+  onSubmit: (value: string) => void;
   inputRef: RefObject<TextInputInstance | null>;
   flash: Flash | null;
+  /** A scan is in flight: the field is locked and shows a spinner. */
+  scanning?: boolean;
   placeholder?: string;
   /** Scanner-gun mode: don't pop the on-screen keyboard. */
   hideKeyboard?: boolean;
@@ -21,26 +26,41 @@ interface Props {
 const BEAM_FRACTION = 0.35;
 
 /**
- * The barcode field.
- *
- * Works with handheld / keyboard-wedge scanners: they type the code and send Enter, which submits.
- * Also submits on the on-screen keyboard's Done key. Shows an amber laser sweep while focused and
- * flashes green / red after a scan.
+ * The barcode field. Submits on Enter / the keyboard's Done key / a newline typed by a keyboard-wedge scanner, and
+ * automatically when a scanner burst ends: scanners with no Enter suffix type the whole code in well under a second,
+ * a person typing by hand does not (timings in config.ts). Shows an amber laser sweep while focused and flashes
+ * green / red after a scan.
  */
-export function ScanInput({ label, value, onChangeText, onSubmit, inputRef, flash, placeholder = 'Scan barcode…', hideKeyboard }: Props) {
+export function ScanInput({ label, value, onChangeText, onSubmit, inputRef, flash, scanning, placeholder = 'Scan or focus here…', hideKeyboard }: Props) {
   const [focused, setFocused] = useState(false);
   const [width, setWidth] = useState(0);
 
   const sweep = useRef(new Animated.Value(0)).current;
   const flashOpacity = useRef(new Animated.Value(0)).current;
+  const burstStart = useRef(0);
+  const submit = useRef(onSubmit);
+  submit.current = onSubmit;
+
+  // Auto-submit once input has been quiet for SCAN_IDLE_MS and it all arrived in one fast burst.
+  useEffect(() => {
+    if (value.length < SCAN_MIN_LENGTH || scanning) return;
+    const t = setTimeout(() => {
+      if (isScannerBurst(burstStart.current, Date.now())) submit.current(value);
+    }, SCAN_IDLE_MS);
+    return () => clearTimeout(t);
+  }, [value, scanning]);
+
+  const handleChange = (v: string) => {
+    if (value.length === 0 && v.length > 0) burstStart.current = Date.now();
+    if (/[\r\n]/.test(v)) submit.current(v.replace(/[\r\n]/g, ''));
+    else onChangeText(v);
+  };
 
   // laser sweep while focused
   useEffect(() => {
     if (!focused || width === 0) return;
     sweep.setValue(0);
-    const loop = Animated.loop(
-      Animated.timing(sweep, { toValue: 1, duration: 1700, easing: Easing.linear, useNativeDriver: true }),
-    );
+    const loop = Animated.loop(Animated.timing(sweep, { toValue: 1, duration: 1700, easing: Easing.linear, useNativeDriver: true }));
     loop.start();
     return () => loop.stop();
   }, [focused, width, sweep]);
@@ -54,27 +74,18 @@ export function ScanInput({ label, value, onChangeText, onSubmit, inputRef, flas
 
   const beamWidth = width * BEAM_FRACTION;
   const translateX = sweep.interpolate({ inputRange: [0, 1], outputRange: [-beamWidth, width] });
-
   const tint = flash?.kind === 'success' ? colors.green : flash?.kind === 'error' ? colors.red : null;
   const borderColor = tint ?? (focused ? colors.amber : colors.line);
 
   return (
     <View>
       <FieldLabel label={label} />
-      <View
-        style={[styles.box, { borderColor, borderWidth: tint ? 2 : 1 }]}
-        onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
-      >
+      <View style={[styles.box, { borderColor, borderWidth: tint ? 2 : 1 }]} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
         {tint && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: alpha(tint, 0.18), opacity: flashOpacity }]} />}
 
         {focused && width > 0 && (
           <Animated.View pointerEvents="none" style={[styles.beam, { width: beamWidth, transform: [{ translateX }] }]}>
-            <LinearGradient
-              colors={['transparent', alpha(colors.amber, 0.38), 'transparent']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={StyleSheet.absoluteFill}
-            />
+            <LinearGradient colors={['transparent', alpha(colors.amber, 0.38), 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
           </Animated.View>
         )}
 
@@ -82,8 +93,9 @@ export function ScanInput({ label, value, onChangeText, onSubmit, inputRef, flas
         <TextInput
           ref={inputRef}
           value={value}
-          onChangeText={onChangeText}
-          onSubmitEditing={onSubmit}
+          onChangeText={handleChange}
+          onSubmitEditing={() => submit.current(value)}
+          editable={!scanning}
           // Keep focus after Enter so the next barcode lands in the field (hardware scanners send Enter).
           submitBehavior="submit"
           returnKeyType="done"
@@ -101,6 +113,7 @@ export function ScanInput({ label, value, onChangeText, onSubmit, inputRef, flas
           onBlur={() => setFocused(false)}
           style={styles.input}
         />
+        {scanning && <ActivityIndicator size="small" color={colors.amber} />}
       </View>
     </View>
   );

@@ -9,11 +9,13 @@ interface Props {
   subtitle?: string;
   icon?: LucideIcon;
   mono?: boolean;
+  /** Subtitle line limit (default 2). */
+  subtitleLines?: number;
   trailing?: ReactNode;
 }
 
 /** Page title block: process eyebrow, big title, muted subtitle, optional trailing action. */
-export function ScreenHeader({ eyebrow, title, subtitle, icon: Icon, mono, trailing }: Props) {
+export function ScreenHeader({ eyebrow, title, subtitle, icon: Icon, mono, subtitleLines = 2, trailing }: Props) {
   return (
     <View style={styles.row}>
       {Icon && (
@@ -27,7 +29,7 @@ export function ScreenHeader({ eyebrow, title, subtitle, icon: Icon, mono, trail
           {title}
         </Text>
         {subtitle ? (
-          <Text style={[type.muted, mono && { fontFamily: fonts.mono }]} numberOfLines={2}>
+          <Text style={[type.muted, mono && { fontFamily: fonts.mono }]} numberOfLines={subtitleLines}>
             {subtitle}
           </Text>
         ) : null}

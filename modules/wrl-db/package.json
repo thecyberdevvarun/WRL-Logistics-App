@@ -1,0 +1,7 @@
+{
+  "name": "wrl-db",
+  "version": "1.0.0",
+  "description": "Direct SQL Server (jTDS) access for WRL Logistic App",
+  "main": "index.ts",
+  "private": true
+}

@@ -2,24 +2,25 @@ import { Settings } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { ServerStatus } from '../state/useServerStatus';
+import type { DbStatus } from '../state/useDbStatus';
 import { alpha, colors, fonts, radius, type } from '../theme';
 import { Logo } from './Logo';
 
 interface Props {
   onHome: () => void;
   onSettings: () => void;
-  status: ServerStatus;
+  status: DbStatus;
+  deviceName: string;
 }
 
 const STATUS_COPY = {
-  unconfigured: { label: 'Set server', color: colors.amber },
+  unconfigured: { label: 'Set up DB', color: colors.amber },
   checking: { label: 'Checking', color: colors.textMuted },
   online: { label: 'Online', color: colors.green },
   offline: { label: 'Offline', color: colors.red },
 } as const;
 
-export function AppHeader({ onHome, onSettings, status }: Props) {
+export function AppHeader({ onHome, onSettings, status, deviceName }: Props) {
   const insets = useSafeAreaInsets();
   const copy = STATUS_COPY[status.state];
 
@@ -46,12 +47,12 @@ export function AppHeader({ onHome, onSettings, status }: Props) {
         <Pressable onPress={onHome} accessibilityRole="button" accessibilityLabel="Home" style={styles.brand}>
           <Logo size={42} />
           <View>
-            <Text style={styles.title}>Dispatch Scanner</Text>
-            <Text style={styles.subtitle}>WRL · WWMS LOGISTICS</Text>
+            <Text style={styles.title} numberOfLines={1}>WRL Logistic App</Text>
+            <Text style={styles.subtitle} numberOfLines={1}>{deviceName}</Text>
           </View>
         </Pressable>
 
-        <Pressable onPress={onSettings} accessibilityRole="button" accessibilityLabel="Server settings" style={styles.pill}>
+        <Pressable onPress={onSettings} accessibilityRole="button" accessibilityLabel="Database settings" style={styles.pill}>
           <Animated.View style={[styles.dot, { backgroundColor: copy.color, opacity: pulse }]} />
           <Text style={[styles.pillText, { color: copy.color }]}>
             {copy.label}
@@ -71,7 +72,7 @@ export function AppHeader({ onHome, onSettings, status }: Props) {
 const styles = StyleSheet.create({
   wrap: { backgroundColor: colors.canvas },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 10, gap: 8 },
-  brand: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 11 },
+  brand: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 11 },
   title: { fontFamily: fonts.bold, fontSize: 17, color: colors.text, letterSpacing: -0.2 },
   subtitle: { ...type.label, fontSize: 10, letterSpacing: 1.6, color: colors.textDim },
   pill: {

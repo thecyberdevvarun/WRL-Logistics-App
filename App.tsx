@@ -12,22 +12,21 @@ import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppHeader } from './src/components/AppHeader';
-import { SettingsDialog } from './src/components/Dialogs';
+import { PinDialog, SettingsDialog } from './src/components/Dialogs';
 import { ScreenFrame } from './src/components/ScreenFrame';
 import { TabBar } from './src/components/TabBar';
 import { ToastHost } from './src/components/ToastHost';
 import type { Screen } from './src/navigation';
-import { ExportScreen } from './src/screens/ExportScreen';
-import { FgUnloadingScreen } from './src/screens/FgUnloadingScreen';
+import { Db } from './src/db';
+import { DispatchScreen } from './src/screens/DispatchScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
-import { TruckLoadingScreen } from './src/screens/TruckLoadingScreen';
-import { settingsStore, useSettings } from './src/storage/settings';
+import { UnloadingScreen } from './src/screens/UnloadingScreen';
+import { isConfigured, settingsStore, useSettings, type Settings } from './src/storage/settings';
 import { ToastProvider, useToast } from './src/state/toast';
-import { useExport } from './src/state/useExport';
-import { useFgUnloading } from './src/state/useFgUnloading';
+import { useDbStatus } from './src/state/useDbStatus';
+import { useDispatch } from './src/state/useDispatch';
 import { useKeyboardVisible } from './src/state/useKeyboardVisible';
-import { useServerStatus } from './src/state/useServerStatus';
-import { useTruckLoading } from './src/state/useTruckLoading';
+import { useUnloading } from './src/state/useUnloading';
 import { colors } from './src/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -66,16 +65,18 @@ export default function App() {
 function Shell() {
   const toast = useToast();
   const settings = useSettings();
+  const configured = isConfigured(settings);
 
-  // Hooks live here (not in the screens) so an in-progress loading session survives switching tabs.
-  const fg = useFgUnloading(toast, settings.baseUrl);
-  const truck = useTruckLoading(toast);
-  const exp = useExport(toast);
-  const status = useServerStatus(settings.baseUrl, settings.configured);
+  // Hooks live here (not in the screens) so an in-progress dispatch survives switching tabs.
+  const unloading = useUnloading();
+  const dispatch = useDispatch(toast);
+  const status = useDbStatus(settings.db, configured);
 
   const [screen, setScreen] = useState<Screen>('home');
-  const [showSettings, setShowSettings] = useState(!settings.configured);
+  const [showSettings, setShowSettings] = useState(!configured);
+  const [askPin, setAskPin] = useState(false); // supervisor PIN gate in front of Settings
   const keyboardVisible = useKeyboardVisible();
+  const dialogOpen = showSettings || askPin;
 
   // Android back: any process screen -> Home; Home -> normal exit.
   useEffect(() => {
@@ -89,7 +90,10 @@ function Shell() {
     return () => sub.remove();
   }, [screen]);
 
-  const saveSettings = useCallback(async (v: { baseUrl: string; scannerMode: boolean }) => {
+  // First run has no login yet, so Settings opens without the PIN; afterwards the gear asks for it.
+  const openSettings = useCallback(() => (configured ? setAskPin(true) : setShowSettings(true)), [configured]);
+
+  const saveSettings = useCallback(async (v: { db: Settings['db']; deviceName: string; scannerMode: boolean }) => {
     setShowSettings(false);
     await settingsStore.save(v);
   }, []);
@@ -97,34 +101,25 @@ function Shell() {
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <AppHeader onHome={() => setScreen('home')} onSettings={() => setShowSettings(true)} status={status} />
+      <AppHeader onHome={() => setScreen('home')} onSettings={openSettings} status={status} deviceName={settings.deviceName} />
 
       {/* Edge-to-edge Android no longer resizes for the keyboard, so pad the content area ourselves. */}
       <KeyboardAvoidingView behavior="padding" style={styles.body}>
         <ScreenFrame>
-          {screen === 'home' && (
-            <HomeScreen
-              onNavigate={setScreen}
-              onOpenSettings={() => setShowSettings(true)}
-              status={status}
-              baseUrl={settings.baseUrl}
-              scannerMode={settings.scannerMode}
-            />
-          )}
-          {screen === 'unloading' && <FgUnloadingScreen vm={fg} scannerMode={settings.scannerMode} />}
-          {screen === 'loading' && <TruckLoadingScreen vm={truck} scannerMode={settings.scannerMode} />}
-          {screen === 'export' && <ExportScreen vm={exp} />}
+          {screen === 'home' && <HomeScreen onNavigate={setScreen} onOpenSettings={openSettings} status={status} scannerMode={settings.scannerMode} isDemo={Db.isDemo} />}
+          {screen === 'unloading' && <UnloadingScreen vm={unloading} deviceName={settings.deviceName} scannerMode={settings.scannerMode} dialogOpen={dialogOpen} />}
+          {screen === 'dispatch' && <DispatchScreen vm={dispatch} deviceName={settings.deviceName} scannerMode={settings.scannerMode} dialogOpen={dialogOpen} />}
         </ScreenFrame>
       </KeyboardAvoidingView>
 
       {!keyboardVisible && <TabBar current={screen} onSelect={setScreen} />}
       <ToastHost />
 
+      <PinDialog visible={askPin} onDismiss={() => setAskPin(false)} onSuccess={() => { setAskPin(false); setShowSettings(true); }} />
       <SettingsDialog
         visible={showSettings}
-        firstRun={!settings.configured}
-        initialUrl={settings.baseUrl}
-        initialScannerMode={settings.scannerMode}
+        initial={settings}
+        canDismiss={configured}
         onSave={saveSettings}
         onClose={() => setShowSettings(false)}
       />

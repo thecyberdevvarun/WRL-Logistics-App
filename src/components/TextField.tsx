@@ -27,6 +27,12 @@ interface Props {
   style?: StyleProp<ViewStyle>;
   /** Hide the on-screen keyboard (scanner-gun mode). */
   hideKeyboard?: boolean;
+  /** Password-style masking. */
+  secure?: boolean;
+  maxLength?: number;
+  /** Red border + message under the field. */
+  error?: string | null;
+  autoFocus?: boolean;
 }
 
 /** Standard labelled text input. */
@@ -44,6 +50,10 @@ export function TextField({
   mono,
   style,
   hideKeyboard,
+  secure,
+  maxLength,
+  error,
+  autoFocus,
 }: Props) {
   const [focused, setFocused] = useState(false);
   return (
@@ -67,10 +77,14 @@ export function TextField({
         submitBehavior={returnKey === 'next' ? 'submit' : 'blurAndSubmit'}
         onSubmitEditing={onSubmit}
         showSoftInputOnFocus={!hideKeyboard}
+        secureTextEntry={secure}
+        maxLength={maxLength}
+        autoFocus={autoFocus}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        style={[styles.input, mono && styles.mono, focused && styles.focused]}
+        style={[styles.input, mono && styles.mono, focused && styles.focused, !!error && styles.errored]}
       />
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
     </View>
   );
 }
@@ -90,5 +104,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   mono: { fontFamily: fonts.mono },
+  errored: { borderColor: colors.red },
+  errorText: { fontFamily: fonts.medium, fontSize: 12, color: colors.red, marginTop: 6 },
   focused: { borderColor: colors.amber, backgroundColor: alpha(colors.amber, 0.04) },
 });

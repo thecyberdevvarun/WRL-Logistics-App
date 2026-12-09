@@ -1,42 +1,41 @@
-import { CircleCheck, type LucideIcon } from 'lucide-react-native';
+import { CircleAlert, CircleCheck, type LucideIcon } from 'lucide-react-native';
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { ScanItem } from '../api/models';
 import { alpha, colors, fonts, radius, type } from '../theme';
-import { formatTime } from '../utils/time';
 
 interface RowProps {
-  item: ScanItem;
+  /** 1-based position shown at the left. */
+  index: number;
+  model: string | null;
+  serial: string;
+  asset: string | null;
+  time: string;
   first: boolean;
   last: boolean;
-  showTime?: boolean;
+  /** Rejected scans are drawn red instead of green. */
+  rejected?: boolean;
+  trailing?: ReactNode;
 }
 
 /** One scanned item row, grouped visually with its neighbours into a single rounded card. */
-export function ScanRow({ item, first, last, showTime }: RowProps) {
-  const time = showTime ? formatTime(item.time) : '';
+export function ScanRow({ index, model, serial, asset, time, first, last, rejected, trailing }: RowProps) {
+  const tone = rejected ? colors.red : colors.green;
+  const Icon = rejected ? CircleAlert : CircleCheck;
   return (
-    <View
-      style={[
-        styles.row,
-        first && styles.first,
-        last && styles.last,
-        !last && { borderBottomWidth: 1, borderBottomColor: colors.line },
-      ]}
-    >
-      <View style={styles.check}>
-        <CircleCheck size={18} color={colors.green} strokeWidth={2.4} />
+    <View style={[styles.row, first && styles.first, last && styles.last, !last && { borderBottomWidth: 1, borderBottomColor: colors.line }]}>
+      <View style={[styles.check, { backgroundColor: alpha(tone, 0.1) }]}>
+        <Icon size={18} color={tone} strokeWidth={2.4} />
       </View>
       <View style={styles.text}>
         <Text style={styles.serial} numberOfLines={1}>
-          {item.fgSerialNo}
+          {serial}
         </Text>
-        {item.modelName ? (
-          <Text style={type.muted} numberOfLines={1}>
-            {item.modelName}
-          </Text>
-        ) : null}
+        <Text style={type.muted} numberOfLines={1}>
+          {`${model || '—'}  ·  Asset ${asset?.trim() || '—'}`}
+        </Text>
+        <Text style={styles.time}>{`#${index}  ·  ${time}`}</Text>
       </View>
-      {time ? <Text style={styles.time}>{time}</Text> : null}
+      {trailing}
     </View>
   );
 }
@@ -65,7 +64,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 14,
-    paddingVertical: 13,
+    paddingVertical: 12,
     backgroundColor: colors.surface,
     borderLeftWidth: 1,
     borderRightWidth: 1,
@@ -73,17 +72,10 @@ const styles = StyleSheet.create({
   },
   first: { borderTopWidth: 1, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
   last: { borderBottomWidth: 1, borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg, borderBottomColor: colors.line },
-  check: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: alpha(colors.green, 0.1),
-  },
+  check: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 1 },
   serial: { fontFamily: fonts.monoBold, fontSize: 14, color: colors.text, letterSpacing: 0.2 },
-  time: { fontFamily: fonts.mono, fontSize: 12, color: colors.textMuted },
+  time: { fontFamily: fonts.mono, fontSize: 11, color: colors.textDim, marginTop: 1 },
 
   empty: {
     alignItems: 'center',
@@ -96,14 +88,6 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     borderStyle: 'dashed',
   },
-  emptyIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.surfaceRaised,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 6,
-  },
+  emptyIcon: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.surfaceRaised, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
   emptyTitle: { fontFamily: fonts.semibold, fontSize: 15, color: colors.text },
 });

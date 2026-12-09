@@ -1,7 +1,7 @@
 import Svg, { Circle, Defs, G, LinearGradient, Path, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 /**
- * The WRL Dispatch brand mark: an amber carton inside a scanner reticle, with a red laser
+ * The WRL Logistic App brand mark: an amber carton inside a scanner reticle, with a red laser
  * crossing its barcode. Same artwork as the launcher icon (design/icon-*.svg), drawn natively.
  */
 
