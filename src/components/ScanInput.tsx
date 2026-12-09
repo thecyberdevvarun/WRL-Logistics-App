@@ -2,10 +2,10 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ScanBarcode } from 'lucide-react-native';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { ActivityIndicator, Animated, Easing, StyleSheet, TextInput, View, type LayoutChangeEvent, type TextInputInstance } from 'react-native';
-import { SCAN_IDLE_MS, SCAN_MIN_LENGTH } from '../config';
+import { SCAN_IDLE_MS, SCAN_MIN_LENGTH, SCAN_PARTIAL_WAIT_MS } from '../config';
 import type { Flash } from '../state/types';
 import { alpha, colors, fonts, radius } from '../theme';
-import { isScannerBurst } from '../utils/scan';
+import { isScannerBurst, looksLikeCompleteLabel } from '../utils/scan';
 import { FieldLabel } from './TextField';
 
 interface Props {
@@ -21,6 +21,8 @@ interface Props {
   placeholder?: string;
   /** Scanner-gun mode: don't pop the on-screen keyboard. */
   hideKeyboard?: boolean;
+  /** Take focus back whenever it is lost (false while a dialog needs the keyboard). */
+  keepFocus?: boolean;
 }
 
 const BEAM_FRACTION = 0.35;
@@ -31,7 +33,7 @@ const BEAM_FRACTION = 0.35;
  * a person typing by hand does not (timings in config.ts). Shows an amber laser sweep while focused and flashes
  * green / red after a scan.
  */
-export function ScanInput({ label, value, onChangeText, onSubmit, inputRef, flash, scanning, placeholder = 'Scan or focus here…', hideKeyboard }: Props) {
+export function ScanInput({ label, value, onChangeText, onSubmit, inputRef, flash, scanning, placeholder = 'Scan or focus here…', hideKeyboard, keepFocus }: Props) {
   const [focused, setFocused] = useState(false);
   const [width, setWidth] = useState(0);
 
@@ -40,18 +42,25 @@ export function ScanInput({ label, value, onChangeText, onSubmit, inputRef, flas
   const burstStart = useRef(0);
   const submit = useRef(onSubmit);
   submit.current = onSubmit;
+  const lastKey = useRef(0);
+  const keepFocusRef = useRef(keepFocus);
+  keepFocusRef.current = keepFocus;
 
-  // Auto-submit once input has been quiet for SCAN_IDLE_MS and it all arrived in one fast burst.
+  // A whole label submits after a short pause. A label that is still incomplete waits much longer, so a slow
+  // scanner can finish sending it instead of being cut off half way.
   useEffect(() => {
     if (value.length < SCAN_MIN_LENGTH || scanning) return;
+    const wait = looksLikeCompleteLabel(value) ? SCAN_IDLE_MS : SCAN_PARTIAL_WAIT_MS;
     const t = setTimeout(() => {
-      if (isScannerBurst(burstStart.current, Date.now())) submit.current(value);
-    }, SCAN_IDLE_MS);
+      if (isScannerBurst(burstStart.current, lastKey.current + SCAN_IDLE_MS)) submit.current(value);
+    }, wait);
     return () => clearTimeout(t);
   }, [value, scanning]);
 
   const handleChange = (v: string) => {
-    if (value.length === 0 && v.length > 0) burstStart.current = Date.now();
+    const now = Date.now();
+    if (value.length === 0 && v.length > 0) burstStart.current = now;
+    lastKey.current = now;
     if (/[\r\n]/.test(v)) submit.current(v.replace(/[\r\n]/g, ''));
     else onChangeText(v);
   };
@@ -94,8 +103,7 @@ export function ScanInput({ label, value, onChangeText, onSubmit, inputRef, flas
           ref={inputRef}
           value={value}
           onChangeText={handleChange}
-          onSubmitEditing={() => submit.current(value)}
-          editable={!scanning}
+          onSubmitEditing={(e) => submit.current(e.nativeEvent.text)}
           // Keep focus after Enter so the next barcode lands in the field (hardware scanners send Enter).
           submitBehavior="submit"
           returnKeyType="done"
@@ -110,7 +118,13 @@ export function ScanInput({ label, value, onChangeText, onSubmit, inputRef, flas
           importantForAutofill="no"
           showSoftInputOnFocus={!hideKeyboard}
           onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onBlur={() => {
+            setFocused(false);
+            // Always listen for the scanner: take focus back unless a dialog needs it.
+            setTimeout(() => {
+              if (keepFocusRef.current) inputRef.current?.focus();
+            }, 50);
+          }}
           style={styles.input}
         />
         {scanning && <ActivityIndicator size="small" color={colors.amber} />}

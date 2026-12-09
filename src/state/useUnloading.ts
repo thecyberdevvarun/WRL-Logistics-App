@@ -11,6 +11,8 @@ export interface RecentScan {
   /** "Valid" or the rejection message. */
   status: string;
   time: string;
+  /** Exactly what the scanner sent. */
+  raw: string;
 }
 
 /** FG Unloading state (port of UnloadingViewModel). */
@@ -34,13 +36,13 @@ export function useUnloading() {
         const fg = await Db.scanUnloading(value, scannerNo);
         setBanner(fg);
         setScanned((n) => n + 1);
-        setRecent((r) => [{ modelName: fg.modelName, fgSerialNo: fg.fgSerialNo, assetCode: fg.assetCode, status: 'Valid', time: clock() }, ...r].slice(0, MAX_RECENT));
+        setRecent((r) => [{ modelName: fg.modelName, fgSerialNo: fg.fgSerialNo, assetCode: fg.assetCode, status: 'Valid', time: clock(), raw: value }, ...r].slice(0, MAX_RECENT));
         showFlash('success');
       } catch (e) {
         const message = errorMessage(e);
         setError(message);
         setRejected((n) => n + 1);
-        setRecent((r) => [{ modelName: null, fgSerialNo: value, assetCode: null, status: message, time: clock() }, ...r].slice(0, MAX_RECENT));
+        setRecent((r) => [{ modelName: null, fgSerialNo: value, assetCode: null, status: message, time: clock(), raw: value }, ...r].slice(0, MAX_RECENT));
         showFlash('error');
       } finally {
         busy.current = false;

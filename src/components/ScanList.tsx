@@ -1,6 +1,6 @@
 import { CircleAlert, CircleCheck, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { alpha, colors, fonts, radius, type } from '../theme';
 
 interface RowProps {
@@ -15,14 +15,20 @@ interface RowProps {
   /** Rejected scans are drawn red instead of green. */
   rejected?: boolean;
   trailing?: ReactNode;
+  /** Makes the row tappable (e.g. open a detail popup). */
+  onPress?: () => void;
 }
 
 /** One scanned item row, grouped visually with its neighbours into a single rounded card. */
-export function ScanRow({ index, model, serial, asset, time, first, last, rejected, trailing }: RowProps) {
+export function ScanRow({ index, model, serial, asset, time, first, last, rejected, trailing, onPress }: RowProps) {
   const tone = rejected ? colors.red : colors.green;
   const Icon = rejected ? CircleAlert : CircleCheck;
   return (
-    <View style={[styles.row, first && styles.first, last && styles.last, !last && { borderBottomWidth: 1, borderBottomColor: colors.line }]}>
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      style={({ pressed }) => [styles.row, first && styles.first, last && styles.last, !last && { borderBottomWidth: 1, borderBottomColor: colors.line }, pressed && { backgroundColor: colors.surfaceRaised }]}
+    >
       <View style={[styles.check, { backgroundColor: alpha(tone, 0.1) }]}>
         <Icon size={18} color={tone} strokeWidth={2.4} />
       </View>
@@ -36,7 +42,7 @@ export function ScanRow({ index, model, serial, asset, time, first, last, reject
         <Text style={styles.time}>{`#${index}  ·  ${time}`}</Text>
       </View>
       {trailing}
-    </View>
+    </Pressable>
   );
 }
 

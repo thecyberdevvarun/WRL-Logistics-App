@@ -54,10 +54,10 @@ export function AppHeader({ onHome, onSettings, status, deviceName }: Props) {
 
         <Pressable onPress={onSettings} accessibilityRole="button" accessibilityLabel="Database settings" style={styles.pill}>
           <Animated.View style={[styles.dot, { backgroundColor: copy.color, opacity: pulse }]} />
-          <Text style={[styles.pillText, { color: copy.color }]}>
-            {copy.label}
-            {status.state === 'online' && status.latencyMs !== null ? ` · ${status.latencyMs}ms` : ''}
-          </Text>
+          <View>
+            <Text style={[styles.pillText, { color: copy.color }]}>{copy.label}</Text>
+            {status.state === 'online' && status.latencyMs !== null ? <Text style={styles.pillLatency}>{status.latencyMs}ms</Text> : null}
+          </View>
         </Pressable>
 
         <Pressable onPress={onSettings} accessibilityRole="button" accessibilityLabel="Settings" hitSlop={8} style={styles.gear}>
@@ -87,7 +87,8 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   dot: { width: 7, height: 7, borderRadius: 4 },
-  pillText: { fontFamily: fonts.monoBold, fontSize: 11 },
+  pillText: { fontFamily: fonts.monoBold, fontSize: 11, lineHeight: 13 },
+  pillLatency: { fontFamily: fonts.mono, fontSize: 10, lineHeight: 12, color: colors.textMuted },
   gear: {
     width: 38,
     height: 38,

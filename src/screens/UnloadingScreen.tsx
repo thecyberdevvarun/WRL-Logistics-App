@@ -2,14 +2,14 @@ import { PackageOpen } from 'lucide-react-native';
 import { useEffect, useRef } from 'react';
 import { FlatList, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 import { EmptyState, ScanRow } from '../components/ScanList';
-import { ScanErrorDialog } from '../components/Dialogs';
+import { ScanDetailDialog, ScanErrorDialog } from '../components/Dialogs';
 import { Panel } from '../components/Panel';
 import { ScanInput } from '../components/ScanInput';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { SectionTitle } from '../components/SectionTitle';
 import { StatRow } from '../components/StatRow';
 import { SuccessCard } from '../components/SuccessCard';
-import type { useUnloading } from '../state/useUnloading';
+import type { RecentScan, useUnloading } from '../state/useUnloading';
 import { colors, fonts } from '../theme';
 import { useState } from 'react';
 
@@ -18,8 +18,9 @@ type Props = { vm: ReturnType<typeof useUnloading>; deviceName: string; scannerM
 /** Process 01 – FG Unloading: scan the FG label; the database does the validation. */
 export function UnloadingScreen({ vm, deviceName, scannerMode, dialogOpen }: Props) {
   const [raw, setRaw] = useState('');
+  const [selected, setSelected] = useState<RecentScan | null>(null);
   const inputRef = useRef<TextInputInstance>(null);
-  const keepFocus = vm.error === null && !dialogOpen;
+  const keepFocus = vm.error === null && !dialogOpen && selected === null;
 
   // Focus the field on open and again after every scan so the next label lands in it.
   useEffect(() => {
@@ -50,6 +51,7 @@ export function UnloadingScreen({ vm, deviceName, scannerMode, dialogOpen }: Pro
           flash={vm.flash}
           scanning={vm.scanning}
           hideKeyboard={scannerMode}
+          keepFocus={keepFocus}
         />
       </Panel>
       {vm.banner && (
@@ -74,6 +76,7 @@ export function UnloadingScreen({ vm, deviceName, scannerMode, dialogOpen }: Pro
             first={index === 0}
             last={index === vm.recent.length - 1}
             rejected={item.status !== 'Valid'}
+            onPress={() => setSelected(item)}
             trailing={
               <Text style={[styles.status, { color: item.status === 'Valid' ? colors.green : colors.red }]} numberOfLines={2}>
                 {item.status}
@@ -85,9 +88,9 @@ export function UnloadingScreen({ vm, deviceName, scannerMode, dialogOpen }: Pro
         ListEmptyComponent={<EmptyState icon={PackageOpen} title="No scans yet" message="Scan an FG label to begin." />}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
       />
       <ScanErrorDialog message={vm.error} onClose={vm.clearError} />
+      <ScanDetailDialog item={selected} deviceName={deviceName} onClose={() => setSelected(null)} />
     </>
   );
 }

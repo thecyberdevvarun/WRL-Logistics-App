@@ -56,7 +56,7 @@ Operators do this standing at a dock with a **handheld scanner**, often with glo
 
 It replaces an earlier version that was a native Kotlin/Compose app. This is a **React Native rewrite** of its UI, keeping the proven database logic and the same business rules.
 
-**By the numbers:** ~2,800 lines of TypeScript, ~460 lines of Kotlin (the database module), 16 reusable UI components, 14 automated tests, 2 SQL Server databases, 2 business processes.
+**By the numbers:** ~2,800 lines of TypeScript, ~460 lines of Kotlin (the database module), 16 reusable UI components, 16 automated tests, 2 SQL Server databases, 2 business processes.
 
 ---
 
@@ -65,6 +65,7 @@ It replaces an earlier version that was a native Kotlin/Compose app. This is a *
 **FG Unloading**
 - Scan the FG label; the database validates and logs it.
 - Live counters (Scanned / Rejected), a success card for the last item, and a recent-scans list with the result of each scan.
+- **Tap any recent scan** to open a popup with its full detail: result, time, model, serial, asset code, scanner, and the exact label the scanner sent.
 
 **FG Dispatch**
 - Start or **resume** one *Open* session per vehicle (vehicle number + dock number).
@@ -81,7 +82,7 @@ It replaces an earlier version that was a native Kotlin/Compose app. This is a *
 
 **Operations**
 - Settings (PIN-gated) holds both SQL logins, the device name, and a **Test connection** button that tells you which server failed.
-- Live connection indicator in the header.
+- Live connection indicator in the header (status over latency, e.g. *Online / 54ms*).
 - Logins are stored in Android's encrypted keystore.
 
 ---
@@ -255,15 +256,17 @@ The demo database implements the same rules as the Kotlin code, which is what le
 
 Handheld scanners act as a keyboard: they "type" the barcode, and some append Enter, some do not. The scan field handles both:
 
-1. **Enter / Done key / newline** → submit immediately.
-2. **No Enter suffix** → a **burst detector**: if the field holds ≥ 8 characters, has been idle for 200 ms, and the *whole* value arrived within 1.5 s, it was a scanner and is auto-submitted. A person typing by hand is slower and is not auto-submitted.
+1. **Enter / Done key / newline** → submit immediately (the most reliable setup: configure the scanner to send an Enter suffix).
+2. **No Enter suffix** → a **burst detector** auto-submits once typing stops, and it is *patient with slow scanners*:
+   - a value that **looks like a whole label** (6 `;`-separated fields, closing `]`) submits after a short 200 ms pause;
+   - a value that is **still incomplete** waits up to 1.2 s for more characters, so a label sent in chunks is not cut off half way;
+   - the whole value must have arrived within 3 s, which tells a scanner apart from a person typing by hand.
 
 Timings live in `src/config.ts`. Extra safeguards:
-- a synchronous `busy` ref blocks a second submit that arrives before React state updates (scanners can double-fire);
-- the field is locked while a scan is in flight and refocused afterwards;
-- scanner-gun mode keeps the soft keyboard hidden.
-
----
+- **Always listening:** the scan field takes focus back whenever it is lost (tap on blank space, scrolling, closing a dialog), except while a dialog needs the keyboard.
+- The field is never locked during a scan (that dropped focus on Android); anything typed meanwhile is kept and submitted afterwards.
+- A synchronous `busy` ref blocks a second submit that arrives before React state updates (scanners can double-fire).
+- Scanner-gun mode keeps the soft keyboard hidden.
 
 ## 7. State management
 
@@ -325,13 +328,13 @@ flowchart LR
 
 ## 10. Testing and verification
 
-**Automated (`npm test`, 14 tests)**
+**Automated (`npm test`, 16 tests)**
 
 | Suite | Covers |
 |---|---|
 | `label.test.ts` | Label parsing: bracketed / plain, wrong field counts, empty serial, model-code derivation (a port of the original Kotlin `LabelTest`) |
 | `mockdb.test.ts` | Every business rule above, in order, plus the full dispatch lifecycle: create / resume, scan, duplicate, remove, count, complete, re-dispatch |
-| `scan.test.ts` | Scanner-burst timing boundaries |
+| `scan.test.ts` | Scanner-burst timing boundaries; "does this look like a whole label yet?" (slow-scanner patience) |
 
 `npm run typecheck` runs TypeScript in strict mode over the app **and** the module's TS wrapper.
 

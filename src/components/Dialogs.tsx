@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, Vibration, View } from 'react-native';
 import { SUPERVISOR_PIN } from '../config';
 import { Db, configComplete, errorMessage, type DbConfig, type DbEndpoint } from '../db';
+import type { RecentScan } from '../state/useUnloading';
 import { alpha, colors, fonts, radius, type } from '../theme';
 import { Button } from './Button';
 import { TextField } from './TextField';
@@ -213,7 +214,50 @@ export function SettingsDialog({ visible, initial, canDismiss, onSave, onClose }
   );
 }
 
+function DetailRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <View style={styles.detailRow}>
+      <Text style={styles.detailLabel}>{label}</Text>
+      <Text style={[styles.detailValue, mono && { fontFamily: fonts.mono }]} selectable>
+        {value || '—'}
+      </Text>
+    </View>
+  );
+}
+
+/** Full detail of one recent scan (tap a row in the Unloading list). */
+export function ScanDetailDialog({ item, deviceName, onClose }: { item: RecentScan | null; deviceName: string; onClose: () => void }) {
+  const ok = item?.status === 'Valid';
+  const tone = ok ? colors.green : colors.red;
+  return (
+    <Dialog visible={item !== null} onClose={onClose}>
+      {item && (
+        <>
+          <View style={[styles.errorIcon, { backgroundColor: alpha(tone, 0.12) }]}>
+            {ok ? <CircleCheck size={40} color={tone} strokeWidth={2.2} /> : <TriangleAlert size={40} color={tone} strokeWidth={2.2} />}
+          </View>
+          <Text style={[styles.title, { color: tone, textAlign: 'center' }]}>{ok ? 'Scan Accepted' : 'Scan Rejected'}</Text>
+          {!ok && <Text style={styles.errorMessage}>{item.status}</Text>}
+          <View style={styles.group}>
+            <DetailRow label="Result" value={item.status} />
+            <DetailRow label="Time" value={item.time} mono />
+            <DetailRow label="Model" value={item.modelName ?? ''} />
+            <DetailRow label="FG Serial" value={ok ? item.fgSerialNo : ''} mono />
+            <DetailRow label="Asset Code" value={item.assetCode ?? ''} mono />
+            <DetailRow label="Scanner No." value={deviceName} />
+            <DetailRow label="Scanned label" value={item.raw} mono />
+          </View>
+          <Button label="Close" onPress={onClose} />
+        </>
+      )}
+    </Dialog>
+  );
+}
+
 const styles = StyleSheet.create({
+  detailRow: { gap: 2 },
+  detailLabel: { ...type.label },
+  detailValue: { fontFamily: fonts.medium, fontSize: 14, color: colors.text },
   backdrop: { flex: 1, backgroundColor: 'rgba(4, 6, 10, 0.78)', alignItems: 'center', justifyContent: 'center', padding: 20 },
   card: {
     width: '100%',

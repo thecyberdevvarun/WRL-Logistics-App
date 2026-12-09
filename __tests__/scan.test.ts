@@ -16,3 +16,18 @@ describe('scanner burst detection', () => {
     expect(clock(new Date(2026, 7, 13, 6, 5, 9))).toBe('06:05:09');
   });
 });
+
+import { looksLikeCompleteLabel } from '../src/utils/scan';
+
+describe('looksLikeCompleteLabel (waits for slow scanners)', () => {
+  it('accepts a whole label, bracketed or plain', () => {
+    expect(looksLikeCompleteLabel('[FG];[IN];[WHT];[G];[41795260803230];[V]')).toBe(true);
+    expect(looksLikeCompleteLabel('FG;IN;WHT;G;41795260803230;V')).toBe(true);
+  });
+  it('rejects labels that are still arriving', () => {
+    expect(looksLikeCompleteLabel('[FG];[IN];[WHT];[G];[4179526')).toBe(false);
+    expect(looksLikeCompleteLabel('[FG];[IN];[WHT];[G];[41795260803230];[V')).toBe(false);
+    expect(looksLikeCompleteLabel('[FG];[IN];[WHT];[G];[41795260803230];')).toBe(false);
+    expect(looksLikeCompleteLabel('41795260803230')).toBe(false);
+  });
+});

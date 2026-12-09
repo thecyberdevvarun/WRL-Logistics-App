@@ -137,6 +137,7 @@ function ActiveSession({ vm, session: s, deviceName, scannerMode, dialogOpen }: 
           flash={vm.flash}
           scanning={vm.scanning}
           hideKeyboard={scannerMode}
+          keepFocus={keepFocus}
         />
       </Panel>
       {vm.banner && <SuccessCard title="FG Added to Dispatch" lines={[['Model', vm.banner.modelName], ['FG Serial', vm.banner.fgSerialNo]]} />}
@@ -169,7 +170,6 @@ function ActiveSession({ vm, session: s, deviceName, scannerMode, dialogOpen }: 
         ListEmptyComponent={<EmptyState icon={Truck} title="No FG scanned yet" message="Scan FG labels to load them onto this vehicle." />}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
       />
 
       <PinDialog
