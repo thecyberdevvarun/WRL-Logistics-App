@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, Vibration, View } from 'react-native';
 import { SUPERVISOR_PIN } from '../config';
 import { Db, configComplete, errorMessage, type DbConfig, type DbEndpoint } from '../db';
+import { parseFgSerial } from '../db/label';
 import type { RecentScan } from '../state/useUnloading';
 import { alpha, colors, fonts, radius, type } from '../theme';
 import { Button } from './Button';
@@ -73,6 +74,32 @@ export function ScanErrorDialog({ message, onClose }: { message: string | null; 
       <Text style={[styles.title, { color: colors.red, textAlign: 'center' }]}>Scan Rejected</Text>
       <Text style={styles.errorMessage}>{message}</Text>
       <Button label="OK" onPress={onClose} />
+    </Dialog>
+  );
+}
+
+/** Dispatch: the scanned FG is a different model from the rest of the session. Yes adds it, No skips it. */
+export function DifferentModelDialog({ pending, onYes, onNo }: { pending: { raw: string; sessionModel: string; scannedModel: string } | null; onYes: () => void; onNo: () => void }) {
+  useEffect(() => {
+    if (pending) Vibration.vibrate(300);
+  }, [pending]);
+
+  return (
+    <Dialog visible={pending !== null} onClose={onNo}>
+      <View style={[styles.errorIcon, { backgroundColor: alpha(colors.amber, 0.12) }]}>
+        <TriangleAlert size={40} color={colors.amber} strokeWidth={2.2} />
+      </View>
+      <Text style={[styles.title, { color: colors.amber, textAlign: 'center' }]}>Different Model</Text>
+      <Text style={styles.errorMessage}>This is a different model. Do you want to dispatch it?</Text>
+      <View style={styles.group}>
+        <DetailRow label="Session model" value={pending?.sessionModel ?? ''} />
+        <DetailRow label="Scanned FG model" value={pending?.scannedModel ?? ''} />
+        <DetailRow label="FG serial" value={pending ? parseFgSerial(pending.raw) ?? pending.raw : ''} mono />
+      </View>
+      <View style={styles.actions}>
+        <Button label="No, skip" variant="secondary" onPress={onNo} style={styles.flex} />
+        <Button label="Yes, dispatch" onPress={onYes} style={styles.flex} />
+      </View>
     </Dialog>
   );
 }

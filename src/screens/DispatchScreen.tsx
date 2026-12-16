@@ -2,7 +2,7 @@ import { ArrowLeft, CircleCheck, RefreshCw, Trash2, Truck } from 'lucide-react-n
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 import { Button } from '../components/Button';
-import { ConfirmDialog, PinDialog, ScanErrorDialog } from '../components/Dialogs';
+import { ConfirmDialog, DifferentModelDialog, PinDialog, ScanErrorDialog } from '../components/Dialogs';
 import { Panel } from '../components/Panel';
 import { ScanInput } from '../components/ScanInput';
 import { EmptyState, ScanRow } from '../components/ScanList';
@@ -97,7 +97,7 @@ function ActiveSession({ vm, session: s, deviceName, scannerMode, dialogOpen }: 
   const [raw, setRaw] = useState('');
   const [pinToRemove, setPinToRemove] = useState<string | null>(null); // FG awaiting the supervisor PIN
   const inputRef = useRef<TextInputInstance>(null);
-  const keepFocus = vm.error === null && !vm.confirmComplete && vm.confirmRemove === null && pinToRemove === null && !dialogOpen;
+  const keepFocus = vm.error === null && vm.pendingModel === null && !vm.confirmComplete && vm.confirmRemove === null && pinToRemove === null && !dialogOpen;
 
   useEffect(() => {
     if (vm.scanning || !keepFocus) return;
@@ -200,6 +200,7 @@ function ActiveSession({ vm, session: s, deviceName, scannerMode, dialogOpen }: 
         onCancel={() => vm.setConfirmRemove(null)}
       />
       <ScanErrorDialog message={vm.error} onClose={vm.clearError} />
+      <DifferentModelDialog pending={vm.pendingModel} onYes={() => void vm.confirmModel(deviceName)} onNo={vm.skipModel} />
     </>
   );
 }

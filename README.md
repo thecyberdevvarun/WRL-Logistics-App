@@ -56,7 +56,7 @@ Operators do this standing at a dock with a **handheld scanner**, often with glo
 
 It replaces an earlier version that was a native Kotlin/Compose app. This is a **React Native rewrite** of its UI, keeping the proven database logic and the same business rules.
 
-**By the numbers:** ~2,800 lines of TypeScript, ~460 lines of Kotlin (the database module), 16 reusable UI components, 16 automated tests, 2 SQL Server databases, 2 business processes.
+**By the numbers:** ~2,800 lines of TypeScript, ~460 lines of Kotlin (the database module), 16 reusable UI components, 20 automated tests, 2 SQL Server databases, 2 business processes.
 
 ---
 
@@ -69,6 +69,7 @@ It replaces an earlier version that was a native Kotlin/Compose app. This is a *
 
 **FG Dispatch**
 - Start or **resume** one *Open* session per vehicle (vehicle number + dock number).
+- **One model per session by default:** the first FG scanned sets the session's model (the `FGMATERIAL` field of the label, read from the scan, no database lookup). A different model opens a *"Do you want to dispatch it?"* popup: **Yes** adds it, **No** skips it.
 - Scan FG onto the session; a blocking error dialog explains any rejection.
 - **Complete Dispatch** moves everything to the master table in one transaction.
 - **Remove** an FG from an open session behind a supervisor PIN, with a confirmation.
@@ -181,6 +182,8 @@ Each scan runs these checks, in order:
 | 5 | Material status ≠ 11 (QA hold) | `This FG is on Hold by QA` |
 | 6 | Material status ≠ 99 (scrapped) | `This FG is Scrapped` |
 | 7 | Was unloaded earlier | `Dispatch Unloading is Pending` |
+
+Before the scan is sent, the app also compares the label's model (`FGMATERIAL`, field 1) with the session's model, and asks the operator if they differ (Yes adds, No skips; skipping is not a rejection and saves nothing). The model is read from the label itself, so no database lookup is needed for this check.
 
 A passing scan inserts into `TempDispatch` and increments `Tracking_Document.Count` **in one transaction**.
 
@@ -328,12 +331,13 @@ flowchart LR
 
 ## 10. Testing and verification
 
-**Automated (`npm test`, 16 tests)**
+**Automated (`npm test`, 20 tests)**
 
 | Suite | Covers |
 |---|---|
-| `label.test.ts` | Label parsing: bracketed / plain, wrong field counts, empty serial, model-code derivation (a port of the original Kotlin `LabelTest`) |
+| `label.test.ts` | Label parsing: bracketed / plain, wrong field counts, empty serial, model-code derivation, and the model (`FGMATERIAL`) read from field 1 (a port of the original Kotlin `LabelTest` plus the new rule) |
 | `mockdb.test.ts` | Every business rule above, in order, plus the full dispatch lifecycle: create / resume, scan, duplicate, remove, count, complete, re-dispatch |
+| `model.test.ts` | One model per dispatch session: same-model comparison, and the session model of a resumed session (oldest item) |
 | `scan.test.ts` | Scanner-burst timing boundaries; "does this look like a whole label yet?" (slow-scanner patience) |
 
 `npm run typecheck` runs TypeScript in strict mode over the app **and** the module's TS wrapper.

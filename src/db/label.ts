@@ -11,5 +11,12 @@ export function parseFgSerial(rawBarcode: string): string | null {
   return stripBrackets(parts[4]) || null;
 }
 
+/** FGMATERIAL = the first field of the label = the model name. Read from the scan itself, no database lookup. */
+export function parseFgModel(rawBarcode: string): string | null {
+  const parts = rawBarcode.trim().split(';');
+  if (parts.length !== 6) return null;
+  return stripBrackets(parts[0]) || null;
+}
+
 /** ModelCode is the 4 digits right after the leading digit of the FG serial: "41795260803230" -> "1795". */
 export const modelCodeFromSerial = (serial: string) => serial.slice(1, 5);
